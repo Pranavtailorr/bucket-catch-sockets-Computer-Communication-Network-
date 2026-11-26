@@ -29,9 +29,10 @@ pip install pygame pynput        # macOS
 
 ## How it works
 - The client sends one character per key (`w`, `a`, `s`, `d`, `r`, `q`) over TCP about 33 times a second while a key is held.
-- The server thread reads each character and adds the movement to shared variables, protected by a `threading.Lock`. TCP can join several presses into one packet (like `"aad"`), so the server handles each character separately.
-- The game loop applies the movement every frame, spawns objects at random X positions along the top, checks collisions, and updates the score.
-- Every 5 catches the level goes up: objects fall faster, spawn more often, and the bucket moves further per key press.
+- The server thread reads each character and records when that key was last received, in shared variables protected by a `threading.Lock`. TCP can join several presses into one packet (like `"aad"`), so the server handles each character separately.
+- The game loop treats a key as held if it arrived in the last 100 ms and moves the bucket a few pixels every frame, so movement is smooth. It also spawns objects at random X positions along the top, checks collisions, and updates the score.
+- Each game starts with a 3-second countdown so the player can get ready.
+- Every 5 catches the level goes up: objects fall faster, spawn more often, and the bucket moves faster.
 - The game ends as soon as the first object touches the bottom. Press R to restart.
 - If the client disconnects, the server waits for a new one without restarting.
 
@@ -42,10 +43,10 @@ pip install pygame pynput        # macOS
 | Client sends key input | `GameClient.py` main loop |
 | Server receives client data | `ServerThread()` recv loop |
 | Threads for game GUI and server | `ServerThread` thread + `GameLoop` |
-| Bucket moves with client keys | `Game.update(dx, dy)` |
+| Bucket moves with client keys | `Game.update(held)` |
 | Random objects | `FallingObject.__init__` |
 | Objects speed up | `Game.fall_speed()` |
-| Bucket speeds up | `Game.bucket_step()` |
+| Bucket speeds up | `Game.bucket_speed()` |
 | Collision | `obj.rect.colliderect(self.bucket)` |
 | Game ends at first miss | `obj.rect.bottom >= SCREEN_HEIGHT` |
 | Score board | `Game.draw()` |

@@ -1,28 +1,11 @@
-"""
-CS 35201 Computer Communication Networks - Final Project
-Bucket Catch - CLIENT (Windows / Linux, uses the `keyboard` library)
-
-Built on the 3-SocketGameInput/GameClient.py starter code.
-Reads WASD / arrow keys and sends them to the server.
-
-Controls:  W A S D or arrow keys = move bucket
-           R = restart after game over
-           Q = quit
-
-Run:  python GameClient.py <server_ip>
-      e.g. python GameClient.py 192.168.1.25
-(On Linux the keyboard library needs sudo.)
-"""
-
 import socket
 import sys
 import time
 
 import keyboard
 
-PORT = 5000
+PORT = 5000  # socket server port number
 
-# key on the keyboard -> character sent to the server
 KEYS = {
     'w': 'w', 'up': 'w',
     's': 's', 'down': 's',
@@ -38,8 +21,8 @@ def client_program():
         host = input("Server IP (shown on the server screen): ").strip()
 
     print(f"trying to connect to server {host}:{PORT}")
-    client_socket = socket.socket()
-    client_socket.connect((host, PORT))
+    client_socket = socket.socket()  # instantiate
+    client_socket.connect((host, PORT))  # connect to the server
     client_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     print("Connected. WASD/arrows to move, R to restart, Q to quit.")
 
@@ -49,10 +32,9 @@ def client_program():
         sent = set()
         for key, msg in KEYS.items():
             if keyboard.is_pressed(key) and msg not in sent:
-                client_socket.send(msg.encode())
-                sent.add(msg)       # don't double-send if W and Up are both held
+                client_socket.send(msg.encode())  # send message
+                sent.add(msg)
 
-        # send restart once per press, not every loop
         if keyboard.is_pressed('r'):
             if not restartHeld:
                 client_socket.send('r'.encode())
@@ -64,9 +46,9 @@ def client_program():
             client_socket.send('q'.encode())
             playing = False
 
-        time.sleep(0.03)            # about 33 updates per second
+        time.sleep(0.03)
 
-    client_socket.close()
+    client_socket.close()  # close the connection
 
 
 if __name__ == '__main__':

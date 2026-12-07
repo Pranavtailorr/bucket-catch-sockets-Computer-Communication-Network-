@@ -1,5 +1,7 @@
 # Bucket Catch - CS 35201 Final Project (Sockets)
 
+**By:** Pranav Tailor and Himanshu Shiroya
+
 Client-server version of the bucket catch game, built on the `3-SocketGameInput` starter code.
 
 ## Files

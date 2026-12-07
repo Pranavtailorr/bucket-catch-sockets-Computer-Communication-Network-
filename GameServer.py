@@ -1,19 +1,3 @@
-"""
-CS 35201 Computer Communication Networks - Final Project
-Bucket Catch - SERVER
-
-Built on the 3-SocketGameInput/GameServer.py starter code.
-
-The server displays the game. It runs two threads:
-  - ServerThread: accepts the client and receives its key presses
-  - Game loop:    pygame window, falling objects, collisions, score
-
-(The game loop runs on the main thread because macOS only allows pygame
-windows on the main thread. The network side runs in its own thread.)
-
-Run:  python GameServer.py
-"""
-
 import random
 import socket
 import sys
@@ -22,23 +6,22 @@ import time
 
 import pygame
 
-PORT = 5000
+PORT = 5000  # initiate port no above 1024
 
-# ---------------- game settings ----------------
 SCREEN_WIDTH, SCREEN_HEIGHT = 800, 600
 FPS = 60
 
 BUCKET_W, BUCKET_H = 100, 30
 OBJ_SIZE = 25
 
-START_FALL_SPEED = 2.0      # pixels per frame at level 1
-FALL_SPEED_STEP = 0.4       # added every level
-START_BUCKET_SPEED = 6.0    # pixels per frame at level 1
-BUCKET_SPEED_STEP = 0.8     # added every level
-KEY_HOLD_TIME = 0.1         # a key counts as held for 100 ms after its last message
-COUNTDOWN_MS = 3000         # 3-2-1 before objects start falling
-POINTS_PER_LEVEL = 5        # level goes up every 5 catches
-START_SPAWN_MS = 1200       # time between new objects at level 1
+START_FALL_SPEED = 2.0
+FALL_SPEED_STEP = 0.4
+START_BUCKET_SPEED = 6.0
+BUCKET_SPEED_STEP = 0.8
+KEY_HOLD_TIME = 0.1
+COUNTDOWN_MS = 3000
+POINTS_PER_LEVEL = 5
+START_SPAWN_MS = 1200
 MIN_SPAWN_MS = 400
 
 background = (204, 230, 255)
@@ -46,9 +29,8 @@ bucketColor = (0, 51, 204)
 textColor = (20, 20, 40)
 objectColors = [(255, 0, 204), (230, 80, 40), (40, 160, 80)]
 
-# ---------------- shared data between threads ----------------
 lock = threading.Lock()
-lastPress = {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0}   # when each key was last received
+lastPress = {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0}
 restartRequested = False
 clientConnected = False
 clientAddress = ""
@@ -56,7 +38,6 @@ playing = True
 
 
 def get_local_ip():
-    """Same trick as the starter code: find this computer's LAN IP."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("8.8.8.8", 80))
@@ -70,19 +51,19 @@ def get_local_ip():
 HOST_IP = get_local_ip()
 
 
-# ---------------- network thread ----------------
 def ServerThread():
     global restartRequested, clientConnected, clientAddress, playing
 
-    server_socket = socket.socket()
+    server_socket = socket.socket()  # get instance
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    # bind to all interfaces so the other computer can reach us
-    server_socket.bind(("0.0.0.0", PORT))
+    # look closely. The bind() function takes tuple as argument
+    server_socket.bind(("0.0.0.0", PORT))  # bind host address and port together
+    # configure how many client the server can listen simultaneously
     server_socket.listen(1)
     print(f"Server enabled on {HOST_IP}:{PORT} ...")
 
     while playing:
-        conn, address = server_socket.accept()
+        conn, address = server_socket.accept()  # accept new connection
         print("Connection from: " + str(address))
         with lock:
             clientConnected = True
@@ -90,17 +71,13 @@ def ServerThread():
 
         while playing:
             try:
-                data = conn.recv(1024).decode()
+                data = conn.recv(1024).decode()  # receive data stream. it won't accept data packet greater than 1024 bytes
             except OSError:
                 break
             if not data:
+                # if data is not received break
                 break
 
-            # TCP can join several key presses into one packet ("aaw"),
-            # so handle each character instead of comparing the whole string.
-            # The client keeps sending a key while it is held down, so we just
-            # remember when each key was last seen. The game loop treats a key
-            # as held if it arrived in the last 100 ms, which gives smooth movement.
             now = time.monotonic()
             with lock:
                 for key in data.lower():
@@ -115,7 +92,7 @@ def ServerThread():
             if 'q' in data.lower():
                 break
 
-        conn.close()
+        conn.close()  # close the connection
         print("Client disconnected, waiting for a new connection...")
         with lock:
             clientConnected = False
@@ -124,10 +101,9 @@ def ServerThread():
                 lastPress[k] = 0.0
 
 
-# ---------------- game objects ----------------
 class FallingObject:
     def __init__(self, speed):
-        x = random.randint(0, SCREEN_WIDTH - OBJ_SIZE)   # random spot along the top
+        x = random.randint(0, SCREEN_WIDTH - OBJ_SIZE)
         self.rect = pygame.Rect(x, -OBJ_SIZE, OBJ_SIZE, OBJ_SIZE)
         self.y = float(self.rect.y)
         self.speed = speed
@@ -149,7 +125,7 @@ class Game:
         self.score = 0
         self.level = 1
         self.gameOver = False
-        self.startTime = pygame.time.get_ticks()   # countdown starts now
+        self.startTime = pygame.time.get_ticks()
         self.lastSpawn = self.startTime + COUNTDOWN_MS
 
     def counting_down(self):
@@ -168,7 +144,6 @@ class Game:
         if self.gameOver:
             return
 
-        # move the bucket with the client's input, keep it on screen
         speed = self.bucket_speed()
         dx = (held['d'] - held['a']) * speed
         dy = (held['s'] - held['w']) * speed
@@ -176,7 +151,7 @@ class Game:
         self.bucket.y = max(SCREEN_HEIGHT // 2, min(SCREEN_HEIGHT - BUCKET_H, round(self.bucket.y + dy)))
 
         if self.counting_down():
-            return    # player can line up the bucket, nothing falls yet
+            return
 
         now = pygame.time.get_ticks()
         if now - self.lastSpawn >= self.spawn_interval():
@@ -190,14 +165,13 @@ class Game:
                 self.score += 1
                 self.level = 1 + self.score // POINTS_PER_LEVEL
             elif obj.rect.bottom >= SCREEN_HEIGHT:
-                self.gameOver = True      # first object to hit the bottom ends it
+                self.gameOver = True
                 break
 
     def draw(self, screen, font, bigFont, connected, address):
         screen.fill(background)
         for obj in self.objects:
             pygame.draw.ellipse(screen, obj.color, obj.rect)
-        # bucket shape: wider at the top, with a rim
         b = self.bucket
         pygame.draw.polygon(screen, bucketColor, [(b.left, b.top), (b.right, b.top),
                                                   (b.right - 12, b.bottom), (b.left + 12, b.bottom)])
@@ -244,7 +218,6 @@ def GameLoop():
             if event.type == pygame.QUIT:
                 playing = False
 
-        # take whatever the server thread collected since the last frame
         now = time.monotonic()
         with lock:
             held = {k: (now - t) < KEY_HOLD_TIME for k, t in lastPress.items()}
@@ -257,10 +230,10 @@ def GameLoop():
             game.reset()
 
         if connected and not wasConnected:
-            game.reset()              # fresh game with a countdown when a player joins
+            game.reset()
         wasConnected = connected
 
-        if connected:                 # game only runs while a player is connected
+        if connected:
             game.update(held)
 
         game.draw(screen, font, bigFont, connected, address)

@@ -29,13 +29,19 @@ pip install pygame pynput        # macOS
 - **R**: restart after game over
 - **Q**: quit
 
+## Gameplay
+- You have **3 lives**. Missing a normal or golden ball costs a life.
+- **Bombs** (black with a red ring and a fuse): don't catch them. Catching one costs a life; letting it fall is safe.
+- **Golden balls** (yellow): worth **+3 points**.
+- **Best:** your high score is saved in `highscore.txt` next to the server, so it survives restarts.
+
 ## How it works
 - The client sends one character per key (`w`, `a`, `s`, `d`, `r`, `q`) over TCP about 33 times a second while a key is held.
 - The server thread reads each character and records when that key was last received, in shared variables protected by a `threading.Lock`. TCP can join several presses into one packet (like `"aad"`), so the server handles each character separately.
 - The game loop treats a key as held if it arrived in the last 100 ms and moves the bucket a few pixels every frame, so movement is smooth. It also spawns objects at random X positions along the top, checks collisions, and updates the score.
 - Each game starts with a 3-second countdown so the player can get ready.
 - Every 5 catches the level goes up: objects fall faster, spawn more often, and the bucket moves faster.
-- The game ends as soon as the first object touches the bottom. Press R to restart.
+- The game ends when you run out of lives. Press R to restart.
 - If the client disconnects, the server waits for a new one without restarting.
 
 ## Rubric checklist
@@ -50,6 +56,6 @@ pip install pygame pynput        # macOS
 | Objects speed up | `Game.fall_speed()` |
 | Bucket speeds up | `Game.bucket_speed()` |
 | Collision | `obj.rect.colliderect(self.bucket)` |
-| Game ends at first miss | `obj.rect.bottom >= SCREEN_HEIGHT` |
+| Game ends (out of lives) | `Game.lose_life()` |
 | Score board | `Game.draw()` |
 | Restart | `r` key -> `Game.reset()` |
